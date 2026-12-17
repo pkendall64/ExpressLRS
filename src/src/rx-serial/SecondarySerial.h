@@ -38,7 +38,6 @@ public:
     SerialIO *io = nullptr;
 
 private:
-    int8_t getPin(nameType hardwarePin, eServoOutputMode mode) const;
     bool hasRequiredPins(eSerial1Protocol protocol, int8_t rxPin, int8_t txPin) const;
     SerialIO *startProtocol(eSerial1Protocol protocol, int8_t rxPin, int8_t txPin);
 

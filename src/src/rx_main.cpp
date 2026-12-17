@@ -116,7 +116,6 @@ bool crsfBatterySensorDetected = false;
 bool crsfBaroSensorDetected = false;
 
 extern bool webserverPreventAutoStart;
-bool pwmSerialDefined = false;
 uint32_t serialBaud;
 
 /* SERIAL_PROTOCOL_TX is used by CRSF output */
@@ -1290,29 +1289,8 @@ static bool serialHasRequiredPins(int8_t rxPin, int8_t txPin)
     return serialProtocolHasPins(config.GetSerialProtocol(), rxPin != UNDEF_PIN, txPin != UNDEF_PIN);
 }
 
-static void updatePwmSerialDefined()
-{
-    // If serial is not already defined, then see if there is serial pin configured in the PWM configuration.
-    // Checked on every (re)start of Serial, as the outputs can be changed at runtime
-    pwmSerialDefined = false;
-    if (OPT_HAS_SERVO_OUTPUT && GPIO_PIN_RCSIGNAL_RX == UNDEF_PIN && GPIO_PIN_RCSIGNAL_TX == UNDEF_PIN)
-    {
-        for (int i = 0 ; i < GPIO_PIN_PWM_OUTPUTS_COUNT ; i++)
-        {
-            eServoOutputMode pinMode = config.GetPwmChannel(i)->getMode();
-            if (pinMode == somSerial)
-            {
-                pwmSerialDefined = true;
-                break;
-            }
-        }
-    }
-}
-
 static void setupSerial()
 {
-    updatePwmSerialDefined();
-
     bool sbusSerialOutput = false;
 	bool sumdSerialOutput = false;
     bool mavlinkSerialOutput = false;

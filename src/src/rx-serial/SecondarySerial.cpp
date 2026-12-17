@@ -21,14 +21,6 @@ SecondarySerial serial2Port(Serial2, 2, "Serial3", somSerial2RX, somSerial2TX,
                             HARDWARE_serial2_rx, HARDWARE_serial2_tx, &RxConfig::GetSerial2Protocol);
 #endif
 
-/**
- * @brief The target's dedicated pin if it has one, else the output set to this mode
- */
-int8_t SecondarySerial::getPin(nameType hardwarePin, eServoOutputMode mode) const
-{
-    return getSecondarySerialPin(hardware_pin(hardwarePin), mode);
-}
-
 bool SecondarySerial::hasRequiredPins(eSerial1Protocol protocol, int8_t rxPin, int8_t txPin) const
 {
     // Do not start a protocol without the pin it needs. begin() with both pins negative makes
@@ -86,8 +78,8 @@ SerialIO *SecondarySerial::startProtocol(eSerial1Protocol protocol, int8_t rxPin
 
 void SecondarySerial::setup()
 {
-    const int8_t rxPin = getPin(hardwareRxPin, rxMode);
-    const int8_t txPin = getPin(hardwareTxPin, txMode);
+    const int8_t rxPin = getSecondarySerialPin(hardware_pin(hardwareRxPin), rxMode);
+    const int8_t txPin = getSecondarySerialPin(hardware_pin(hardwareTxPin), txMode);
     const eSerial1Protocol protocol = getProtocol();
     if (!hasRequiredPins(protocol, rxPin, txPin))
     {

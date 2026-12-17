@@ -317,7 +317,7 @@ void RXEndpoint::loadMappingChannelFields()
     const uint8_t ch = luaMappingChannelOut.properties.u.value - 1;
     const rx_config_pwm_t *pwmCh = config.GetPwmChannel(ch);
     setUint8Value(&luaMappingChannelIn, pwmCh->val.inputChannel + 1);
-    setTextSelectionValue(&luaMappingOutputMode, sanitizePwmMode(ch, pwmCh->getMode()));
+    setTextSelectionValue(&luaMappingOutputMode, pwmCh->getMode());
     setTextSelectionValue(&luaMappingInverted, pwmCh->val.inverted);
     setTextSelectionValue(&luaMappingStretch, pwmCh->val.stretched);
     setTextSelectionValue(&luaMappingFailsafeMode, pwmCh->val.failsafeMode);
