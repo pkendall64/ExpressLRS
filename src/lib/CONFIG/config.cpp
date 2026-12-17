@@ -1522,4 +1522,14 @@ bool isPrimarySerialPin(int8_t pin)
     return pin == GPIO_PIN_RCSIGNAL_RX || pin == GPIO_PIN_RCSIGNAL_TX;
 }
 
+bool isPwmModeAllowed(uint8_t mode, int8_t pin)
+{
+    if (!OPT_PWM_OUT_ONLY || mode < somSerial)
+    {
+        return true;
+    }
+    // somSerial is RX or TX by the pin it is on
+    return (mode == somSerial && pin == U0TXD_GPIO_NUM) || mode == somSerial1TX || mode == somSerial2TX;
+}
+
 #endif

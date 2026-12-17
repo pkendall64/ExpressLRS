@@ -361,4 +361,10 @@ extern RxConfig config;
  */
 bool isPrimarySerialPin(int8_t pin);
 
+/**
+ * @brief True if an output on this pin may use this mode. Outputs behind output-only buffers can't take a
+ * signal in, so they get the servo modes and the transmit side of a serial port, but no serial RX or I2C.
+ */
+bool isPwmModeAllowed(uint8_t mode, int8_t pin);
+
 #endif

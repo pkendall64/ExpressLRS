@@ -245,16 +245,17 @@ static commandParameter luaBindMode = {
     STR_EMPTYSPACE
 };
 
-static uint8_t sanitizePwmMode(uint8_t mode)
+static uint8_t sanitizePwmMode(uint8_t ch, uint8_t mode)
 {
-    return OPT_PWM_OUT_ONLY && mode >= somSerial ? som50Hz : mode;
+    return isPwmModeAllowed(mode, GPIO_PIN_PWM_OUTPUTS[ch]) ? mode : som50Hz;
 }
 
 void RXEndpoint::loadMappingChannelFields()
 {
-    const rx_config_pwm_t *pwmCh = config.GetPwmChannel(luaMappingChannelOut.properties.u.value - 1);
+    const uint8_t ch = luaMappingChannelOut.properties.u.value - 1;
+    const rx_config_pwm_t *pwmCh = config.GetPwmChannel(ch);
     setUint8Value(&luaMappingChannelIn, pwmCh->val.inputChannel + 1);
-    setTextSelectionValue(&luaMappingOutputMode, sanitizePwmMode(pwmCh->getMode()));
+    setTextSelectionValue(&luaMappingOutputMode, sanitizePwmMode(ch, pwmCh->getMode()));
     setTextSelectionValue(&luaMappingInverted, pwmCh->val.inverted);
     setTextSelectionValue(&luaMappingStretch, pwmCh->val.stretched);
     setTextSelectionValue(&luaMappingFailsafeMode, pwmCh->val.failsafeMode);
@@ -266,18 +267,14 @@ void RXEndpoint::loadMappingChannelFields()
 /**
  * @brief Append the RX and TX options of a secondary serial port (Serial2, Serial3) for output ch to pwmModes,
  * an empty option each where it is not offered. A target that defines the port's pins only offers them
- * on those pins, otherwise any output can be RX or TX, but only one output each.
+ * on those pins, otherwise any output can be RX or TX, but only one output each. Output-only pins only get TX.
  */
 static void appendSecondarySerialOptions(uint8_t ch, const char *name, int8_t targetRxPin, int8_t targetTxPin,
                                          eServoOutputMode rxMode, eServoOutputMode txMode)
 {
     bool offerRx = false;
     bool offerTx = false;
-    if (OPT_PWM_OUT_ONLY)
-    {
-        // no serial options
-    }
-    else if (targetRxPin != UNDEF_PIN || targetTxPin != UNDEF_PIN)
+    if (targetRxPin != UNDEF_PIN || targetTxPin != UNDEF_PIN)
     {
         offerRx = GPIO_PIN_PWM_OUTPUTS[ch] == targetRxPin;
         offerTx = GPIO_PIN_PWM_OUTPUTS[ch] == targetTxPin;
@@ -297,6 +294,11 @@ static void appendSecondarySerialOptions(uint8_t ch, const char *name, int8_t ta
             if (mode == txMode)
                 offerTx = false;
         }
+    }
+
+    if (OPT_PWM_OUT_ONLY)
+    {
+        offerRx = false;
     }
 
     strcat(pwmModes, ";");
@@ -377,7 +379,7 @@ void RXEndpoint::luaparamMappingChannelOut(propertiesCommon *item, uint8_t arg)
     {
         pModeString = serial_RX;
     }
-    else if (!OPT_PWM_OUT_ONLY && GPIO_PIN_PWM_OUTPUTS[arg-1] == U0TXD_GPIO_NUM)
+    else if (GPIO_PIN_PWM_OUTPUTS[arg-1] == U0TXD_GPIO_NUM)
     {
         pModeString = serial_TX;
     }
@@ -467,7 +469,7 @@ static void luaparamMappingOutputMode(propertiesCommon *item, uint8_t arg)
   const uint8_t ch = luaMappingChannelOut.properties.u.value - 1;
   rx_config_pwm_t newPwmCh;
   newPwmCh.raw = config.GetPwmChannel(ch)->raw;
-  newPwmCh.setMode(sanitizePwmMode(arg));
+  newPwmCh.setMode(sanitizePwmMode(ch, arg));
   config.SetPwmChannelRaw(ch, newPwmCh.raw);
 }
 
