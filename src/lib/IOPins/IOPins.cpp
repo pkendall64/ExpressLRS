@@ -1,7 +1,6 @@
 #include "IOPins.h"
 
 #if defined(TARGET_RX)
-#include "config.h"
 
 bool isPwmModeAllowed(uint8_t mode, int8_t pin)
 {
@@ -11,6 +10,20 @@ bool isPwmModeAllowed(uint8_t mode, int8_t pin)
     }
     // somSerial is RX or TX by the pin it is on
     return (mode == somSerial && pin == U0TXD_GPIO_NUM) || mode == somSerial1TX || mode == somSerial2TX;
+}
+
+void resetDisallowedOutputModes()
+{
+    for (uint8_t ch = 0; ch < GPIO_PIN_PWM_OUTPUTS_COUNT; ch++)
+    {
+        rx_config_pwm_t pwm = *config.GetPwmChannel(ch);
+        if (!isPwmModeAllowed(pwm.getMode(), GPIO_PIN_PWM_OUTPUTS[ch]))
+        {
+            pwm.setMode(som50Hz);
+            config.SetPwmChannelRaw(ch, pwm.raw);
+        }
+    }
+    config.Commit();
 }
 
 /**

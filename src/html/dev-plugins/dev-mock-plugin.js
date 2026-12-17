@@ -53,6 +53,8 @@ export function devMockPlugin() {
             "git-commit": "3468759",
             "module-type": FEATURES.IS_TX ? "TX" : "RX",
             "radio-type": FEATURES.HAS_SX128X ? "SX128X" : (FEATURES.HAS_LR1121 ? "LR1121" : (FEATURES.HAS_LR2021 ? "LR2021" : "SX127X")),
+            // The target's own pins of Serial, Serial2, Serial3 (1 = RX, 2 = TX): none, so the outputs decide
+            serial_target_pins: [0, 0, 0],
         },
         options: {
             customised: true,

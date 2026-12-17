@@ -9,13 +9,20 @@
 #include "targets.h"
 
 #if defined(TARGET_RX)
-#include "common.h"
+#include "config.h"
 
 /**
  * @brief True if an output on this pin may use this mode. Outputs behind output-only buffers can't take a
  * signal in, so they get the servo modes and the transmit side of a serial port, but no serial RX or I2C.
  */
 bool isPwmModeAllowed(uint8_t mode, int8_t pin);
+
+/**
+ * @brief Put outputs whose mode their pin can't use back to 50Hz (e.g. the defaults' Serial RX or I2C, or
+ * modes set before the pins were made output-only), so the outputs, serial ports, Lua and the web UI all
+ * see the same mode. Call after loading the config.
+ */
+void resetDisallowedOutputModes();
 
 /**
  * @brief Pins for the primary Serial: the target's own serial pins, or else the UART0 pins among the

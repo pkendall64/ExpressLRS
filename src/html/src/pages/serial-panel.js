@@ -138,7 +138,7 @@ class SerialPanel extends LitElement {
             </div>
             `: html`
             <div class="mui-panel info-bg">
-                ${this._canConfigureSerialOnPwm() || elrsState.settings.has_serial_pins ? 
+                ${this._canConfigureSerialOnPwm() ? 
                     html`This is a PWM receiver and none of the pins have been configured as serial IO pins.<br>
                     To enable serial IO, go to the <a href="#connections">connections</a> menu and configure one or more pins as Serial RX, Serial TX, Serial2 RX, Serial2 TX${elrsState.config['serial2-protocol'] !== undefined ? ', Serial3 RX, or Serial3 TX' : ''}.
                     ` : html`This receiver does not have any serial-capable PWM pins available.`
@@ -184,6 +184,8 @@ class SerialPanel extends LitElement {
     _hasSerial1() {
         // If theres no PWM pins then serial must be enabled
         if (!elrsState.config['pwm']) return true
+        // The target's own Serial pins are always used, whatever the outputs are set to
+        if (this._targetPins(0) !== 0) return true
         // If a PWM pin is defined as serial, then it should be enabled
         for(const pwm of elrsState.config.pwm) {
             const mode = pwmModeFromConfig(pwm.config)
@@ -195,25 +197,21 @@ class SerialPanel extends LitElement {
             if ((pwm.features & 3) !== 0)
                 return false
         }
-        // No PWM pins are defined as serial so use what the hardware dictates
-        return !!elrsState.settings.has_serial_pins
+        // No PWM pins are serial capable
+        return false
     }
 
-    _hasSecondarySerial(configKey, rxMode, txMode, featureMask) {
+    _hasSecondarySerial(configKey, port, rxMode, txMode) {
         if (elrsState.config[configKey] === undefined) return false
-        if (!elrsState.config['pwm']) return true
-        return elrsState.config.pwm.some((pwm) => {
-            const mode = pwmModeFromConfig(pwm.config)
-            return (mode === rxMode || mode === txMode) && (pwm.features & featureMask) !== 0
-        })
+        return !elrsState.config['pwm'] || this._secondaryPins(port, rxMode, txMode) !== 0
     }
 
     _hasSerial2() {
-        return this._hasSecondarySerial('serial1-protocol', PWM_MODE_SERIAL2RX, PWM_MODE_SERIAL2TX, 96)
+        return this._hasSecondarySerial('serial1-protocol', 1, PWM_MODE_SERIAL2RX, PWM_MODE_SERIAL2TX)
     }
 
     _hasSerial3() {
-        return this._hasSecondarySerial('serial2-protocol', PWM_MODE_SERIAL3RX, PWM_MODE_SERIAL3TX, 384)
+        return this._hasSecondarySerial('serial2-protocol', 2, PWM_MODE_SERIAL3RX, PWM_MODE_SERIAL3TX)
     }
 
     _updateSerial1(e) {

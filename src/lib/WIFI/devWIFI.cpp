@@ -615,12 +615,8 @@ static void GetConfiguration(AsyncWebServerRequest *request)
       }
       channel["features"] = features;
     }
-    if (GPIO_PIN_RCSIGNAL_RX != UNDEF_PIN && GPIO_PIN_RCSIGNAL_TX != UNDEF_PIN)
-    {
-        settings["has_serial_pins"] = true;
-    }
     // The target's own pins of each serial port (Serial, Serial2, Serial3): 1 = RX, 2 = TX
-    // The web UI adds the outputs set to serial modes, to offer only the protocols a port's pins can run
+    // The web UI adds the outputs set to serial modes, to show the ports and offer only the protocols their pins can run
     {
         JsonArray targetPins = settings["serial_target_pins"].to<JsonArray>();
         targetPins.add((GPIO_PIN_RCSIGNAL_RX != UNDEF_PIN ? 1 : 0) | (GPIO_PIN_RCSIGNAL_TX != UNDEF_PIN ? 2 : 0));
