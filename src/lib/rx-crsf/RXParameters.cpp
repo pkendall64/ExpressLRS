@@ -4,6 +4,7 @@
 #include "FHSS.h"
 #include "POWERMGNT.h"
 #include "config.h"
+#include "IOPins.h"
 #include "deferred.h"
 #include "devServoOutput.h"
 #include "helpers.h"
@@ -36,30 +37,38 @@ static char pwmModes[] = "50Hz;60Hz;100Hz;160Hz;333Hz;400Hz;10kHzDuty;On/Off;DSh
 #endif
     ;
 
+// eSerialProtocol
+#define SERIAL_PROTOCOL_OPTIONS "CRSF;Inverted CRSF;SBUS;Inverted SBUS;SUMD;DJI RS Pro;HoTT Telemetry;MAVLink;DisplayPort;GPS;Scorpion"
+// Rebuilt by updateParameters() with only the protocols the port's pins can run
+static char serialProtocolOptions[] = SERIAL_PROTOCOL_OPTIONS;
+
 static selectionParameter luaSerialProtocol = {
     {"Protocol", CRSF_TEXT_SELECTION},
     0, // value
-  "CRSF;Inverted CRSF;SBUS;Inverted SBUS;SUMD;DJI RS Pro;HoTT Telemetry;MAVLink;DisplayPort;GPS;Scorpion",
+    serialProtocolOptions,
     STR_EMPTYSPACE
 };
 
 #if defined(PLATFORM_ESP32)
 // eSerial1Protocol, the protocols of Serial2 and Serial3
 #define SERIAL1_PROTOCOL_OPTIONS "Off;CRSF;Inverted CRSF;SBUS;Inverted SBUS;SUMD;DJI RS Pro;HoTT Telemetry;Tramp;SmartAudio;DisplayPort;GPS;Scorpion"
+static char serial1ProtocolOptions[] = SERIAL1_PROTOCOL_OPTIONS;
 
 static selectionParameter luaSerial1Protocol = {
     {"Protocol2", CRSF_TEXT_SELECTION},
     0, // value
-    SERIAL1_PROTOCOL_OPTIONS,
+    serial1ProtocolOptions,
     STR_EMPTYSPACE
 };
 #endif
 
 #if defined(HAS_SERIAL3)
+static char serial2ProtocolOptions[] = SERIAL1_PROTOCOL_OPTIONS;
+
 static selectionParameter luaSerial2Protocol = {
     {"Protocol3", CRSF_TEXT_SELECTION},
     0, // value
-    SERIAL1_PROTOCOL_OPTIONS,
+    serial2ProtocolOptions,
     STR_EMPTYSPACE
 };
 #endif
@@ -244,6 +253,59 @@ static commandParameter luaBindMode = {
     lcsIdle, // step
     STR_EMPTYSPACE
 };
+
+/**
+ * @brief Copy the ';' separated protocol list all into out, leaving empty (so hidden) the protocols that
+ * a port with these pins can't run. The selected protocol is always kept so the current setting shows,
+ * and a port with no pins yet keeps them all.
+ */
+static void filterSerialProtocols(char *out, const char *all, uint8_t selected, int8_t rxPin, int8_t txPin,
+                                  bool (*canRun)(uint8_t protocol, bool hasRx, bool hasTx))
+{
+    const bool hasRx = rxPin != UNDEF_PIN;
+    const bool hasTx = txPin != UNDEF_PIN;
+    auto offered = [&](uint8_t protocol) {
+        return (!hasRx && !hasTx) || protocol == selected || canRun(protocol, hasRx, hasTx);
+    };
+
+    uint8_t protocol = 0;
+    bool keep = offered(protocol);
+    char *o = out;
+    for (const char *p = all; *p; p++)
+    {
+        if (*p == ';')
+        {
+            *o++ = ';';
+            keep = offered(++protocol);
+        }
+        else if (keep)
+        {
+            *o++ = *p;
+        }
+    }
+    // trim off trailing semicolons
+    while (o > out && o[-1] == ';')
+        o--;
+    *o = '\0';
+}
+
+static void updateSerialProtocolOptions()
+{
+    int8_t rxPin, txPin;
+    getPrimarySerialPins(rxPin, txPin);
+    filterSerialProtocols(serialProtocolOptions, SERIAL_PROTOCOL_OPTIONS, config.GetSerialProtocol(), rxPin, txPin,
+        [](uint8_t protocol, bool hasRx, bool hasTx) { return serialProtocolHasPins((eSerialProtocol)protocol, hasRx, hasTx); });
+#if defined(PLATFORM_ESP32)
+    filterSerialProtocols(serial1ProtocolOptions, SERIAL1_PROTOCOL_OPTIONS, config.GetSerial1Protocol(),
+        getSecondarySerialPin(GPIO_PIN_SERIAL1_RX, somSerial1RX), getSecondarySerialPin(GPIO_PIN_SERIAL1_TX, somSerial1TX),
+        [](uint8_t protocol, bool hasRx, bool hasTx) { return serial1ProtocolHasPins((eSerial1Protocol)protocol, hasRx, hasTx); });
+#endif
+#if defined(HAS_SERIAL3)
+    filterSerialProtocols(serial2ProtocolOptions, SERIAL1_PROTOCOL_OPTIONS, config.GetSerial2Protocol(),
+        getSecondarySerialPin(GPIO_PIN_SERIAL2_RX, somSerial2RX), getSecondarySerialPin(GPIO_PIN_SERIAL2_TX, somSerial2TX),
+        [](uint8_t protocol, bool hasRx, bool hasTx) { return serial1ProtocolHasPins((eSerial1Protocol)protocol, hasRx, hasTx); });
+#endif
+}
 
 static uint8_t sanitizePwmMode(uint8_t ch, uint8_t mode)
 {
@@ -668,6 +730,7 @@ static void updateBindModeLabel()
 
 void RXEndpoint::updateParameters()
 {
+  updateSerialProtocolOptions();
   setTextSelectionValue(&luaSerialProtocol, config.GetSerialProtocol());
 #if defined(PLATFORM_ESP32)
   if (RX_HAS_SERIAL1)

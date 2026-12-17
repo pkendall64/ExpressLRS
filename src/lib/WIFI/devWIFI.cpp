@@ -34,6 +34,7 @@
 #include "logging.h"
 #include "options.h"
 #include "helpers.h"
+#include "IOPins.h"
 #include "devButton.h"
 #if defined(TARGET_RX)
 #include "devAnalogVbat.h"
@@ -617,6 +618,18 @@ static void GetConfiguration(AsyncWebServerRequest *request)
     if (GPIO_PIN_RCSIGNAL_RX != UNDEF_PIN && GPIO_PIN_RCSIGNAL_TX != UNDEF_PIN)
     {
         settings["has_serial_pins"] = true;
+    }
+    // The target's own pins of each serial port (Serial, Serial2, Serial3): 1 = RX, 2 = TX
+    // The web UI adds the outputs set to serial modes, to offer only the protocols a port's pins can run
+    {
+        JsonArray targetPins = settings["serial_target_pins"].to<JsonArray>();
+        targetPins.add((GPIO_PIN_RCSIGNAL_RX != UNDEF_PIN ? 1 : 0) | (GPIO_PIN_RCSIGNAL_TX != UNDEF_PIN ? 2 : 0));
+    #if defined(PLATFORM_ESP32)
+        targetPins.add((GPIO_PIN_SERIAL1_RX != UNDEF_PIN ? 1 : 0) | (GPIO_PIN_SERIAL1_TX != UNDEF_PIN ? 2 : 0));
+    #endif
+    #if defined(HAS_SERIAL3)
+        targetPins.add((GPIO_PIN_SERIAL2_RX != UNDEF_PIN ? 1 : 0) | (GPIO_PIN_SERIAL2_TX != UNDEF_PIN ? 2 : 0));
+    #endif
     }
     settings["has_gps"] = config.GetSerialProtocol() == PROTOCOL_GPS
     #if defined(PLATFORM_ESP32)

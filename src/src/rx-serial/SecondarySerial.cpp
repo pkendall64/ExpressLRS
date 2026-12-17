@@ -12,6 +12,7 @@
 #include "SerialSmartAudio.h"
 #include "SerialSUMD.h"
 #include "SerialTramp.h"
+#include "IOPins.h"
 
 SecondarySerial serial1Port(Serial1, 1, "Serial2", somSerial1RX, somSerial1TX,
                             HARDWARE_serial1_rx, HARDWARE_serial1_tx, &RxConfig::GetSerial1Protocol);
@@ -25,19 +26,7 @@ SecondarySerial serial2Port(Serial2, 2, "Serial3", somSerial2RX, somSerial2TX,
  */
 int8_t SecondarySerial::getPin(nameType hardwarePin, eServoOutputMode mode) const
 {
-    int8_t pin = hardware_pin(hardwarePin);
-    if (pin != UNDEF_PIN)
-    {
-        return pin;
-    }
-    for (uint8_t ch = 0; ch < GPIO_PIN_PWM_OUTPUTS_COUNT; ch++)
-    {
-        if (config.GetPwmChannel(ch)->getMode() == mode)
-        {
-            pin = GPIO_PIN_PWM_OUTPUTS[ch];
-        }
-    }
-    return pin;
+    return getSecondarySerialPin(hardware_pin(hardwarePin), mode);
 }
 
 bool SecondarySerial::hasRequiredPins(eSerial1Protocol protocol, int8_t rxPin, int8_t txPin) const
@@ -46,23 +35,7 @@ bool SecondarySerial::hasRequiredPins(eSerial1Protocol protocol, int8_t rxPin, i
     // the ESP32 core use the UART's default pins, which are radio or PA pins on some targets
     // (e.g. ER12/ER16: GPIO15/16 are the radio MISO/MOSI), and the half-duplex protocols would
     // run on no pin.
-    switch (protocol)
-    {
-        case PROTOCOL_SERIAL1_OFF:
-            return true;
-        case PROTOCOL_SERIAL1_CRSF:
-        case PROTOCOL_SERIAL1_INVERTED_CRSF:
-            // Bidirectional, but either direction alone is still useful
-            return txPin != UNDEF_PIN || rxPin != UNDEF_PIN;
-        case PROTOCOL_SERIAL1_GPS:
-        case PROTOCOL_SERIAL1_SCORPION_TLM:
-            // RX is required. GPS also uses TX when assigned, to configure the module (UBX, baud, rate),
-            // but detects baud rate and NMEA/UBX by listening alone. Scorpion only receives.
-            return rxPin != UNDEF_PIN;
-        default:
-            // Transmit only (SBUS, SUMD, DisplayPort) or half-duplex on the TX pin (HoTT, Tramp, SmartAudio)
-            return txPin != UNDEF_PIN;
-    }
+    return serial1ProtocolHasPins(protocol, rxPin != UNDEF_PIN, txPin != UNDEF_PIN);
 }
 
 SerialIO *SecondarySerial::startProtocol(eSerial1Protocol protocol, int8_t rxPin, int8_t txPin)

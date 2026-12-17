@@ -355,16 +355,4 @@ private:
 
 extern RxConfig config;
 
-/**
- * @brief True if the primary Serial uses this output pin whatever the outputs are set to, so no
- * other serial port can use it: the target's own Serial pins, and in debug builds both UART0 pins
- */
-bool isPrimarySerialPin(int8_t pin);
-
-/**
- * @brief True if an output on this pin may use this mode. Outputs behind output-only buffers can't take a
- * signal in, so they get the servo modes and the transmit side of a serial port, but no serial RX or I2C.
- */
-bool isPwmModeAllowed(uint8_t mode, int8_t pin);
-
 #endif

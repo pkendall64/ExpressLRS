@@ -7,6 +7,34 @@ import {
 } from "./connections-panel.js"
 import {SERIAL_OPTIONS1, SERIAL_OPTIONS2} from "../utils/globals.js"
 
+// The pins a protocol needs (matches serialProtocolHasPins() and serial1ProtocolHasPins() in lib/IOPins/IOPins.cpp)
+const PIN_RX = 1
+const PIN_TX = 2
+const NEEDS_EITHER = 0
+const NEEDS_RX = PIN_RX
+const NEEDS_TX = PIN_TX
+const NEEDS_BOTH = PIN_RX | PIN_TX
+
+// HoTT is half-duplex on the TX pin, but the ESP8266 can't switch pins so TX and RX are joined externally
+let hottNeeds = NEEDS_TX
+// FEATURE:IS_8285
+hottNeeds = NEEDS_BOTH
+// /FEATURE:IS_8285
+
+// In the order of SERIAL_OPTIONS1: CRSF, Inverted CRSF, SBUS, Inverted SBUS, SUMD, DJI RS Pro, HoTT, MAVLink,
+// DisplayPort, GPS, Scorpion, AirPort
+const SERIAL1_NEEDS = [NEEDS_EITHER, NEEDS_EITHER, NEEDS_TX, NEEDS_TX, NEEDS_TX, NEEDS_TX, hottNeeds, NEEDS_EITHER,
+    NEEDS_TX, NEEDS_RX, NEEDS_RX, NEEDS_EITHER]
+// In the order of SERIAL_OPTIONS2: Off, CRSF, Inverted CRSF, SBUS, Inverted SBUS, SUMD, DJI RS Pro, HoTT, Tramp,
+// SmartAudio, DisplayPort, GPS, Scorpion
+const SERIAL2_NEEDS = [NEEDS_EITHER, NEEDS_EITHER, NEEDS_EITHER, NEEDS_TX, NEEDS_TX, NEEDS_TX, NEEDS_TX, NEEDS_TX,
+    NEEDS_TX, NEEDS_TX, NEEDS_TX, NEEDS_RX, NEEDS_RX]
+
+// Offer the protocols the port's pins can run. A port with no pins yet is offered every protocol.
+function protocolFilter(needs, pins) {
+    return (index) => pins === 0 || (pins & needs[index]) === needs[index]
+}
+
 @customElement('serial-panel')
 class SerialPanel extends LitElement {
 
@@ -43,7 +71,7 @@ class SerialPanel extends LitElement {
                     ${this._hasSerial1() ? html`
                     <div class="mui-select">
                         <select name='serial-protocol' @change=${this._updateSerial1}>
-                            ${_renderOptions(SERIAL_OPTIONS1, this.serial1Protocol)}
+                            ${_renderOptions(SERIAL_OPTIONS1, this.serial1Protocol, protocolFilter(SERIAL1_NEEDS, this._serial1Pins()))}
                         </select>
                         <label>Serial 1 Protocol</label>
                     </div>
@@ -51,7 +79,7 @@ class SerialPanel extends LitElement {
                     ${this._hasSerial2() ? html`
                     <div class="mui-select">
                         <select name='serial1-protocol' @change=${this._updateSerial2}>
-                            ${_renderOptions(SERIAL_OPTIONS2, this.serial2Protocol)}
+                            ${_renderOptions(SERIAL_OPTIONS2, this.serial2Protocol, protocolFilter(SERIAL2_NEEDS, this._secondaryPins(1, PWM_MODE_SERIAL2RX, PWM_MODE_SERIAL2TX)))}
                         </select>
                         <label>Serial 2 Protocol</label>
                     </div>
@@ -59,7 +87,7 @@ class SerialPanel extends LitElement {
                     ${this._hasSerial3() ? html`
                     <div class="mui-select">
                         <select name='serial2-protocol' @change=${this._updateSerial3}>
-                            ${_renderOptions(SERIAL_OPTIONS2, this.serial3Protocol)}
+                            ${_renderOptions(SERIAL_OPTIONS2, this.serial3Protocol, protocolFilter(SERIAL2_NEEDS, this._secondaryPins(2, PWM_MODE_SERIAL3RX, PWM_MODE_SERIAL3TX)))}
                         </select>
                         <label>Serial 3 Protocol</label>
                     </div>
@@ -118,6 +146,34 @@ class SerialPanel extends LitElement {
             </div>
             `}
         `
+    }
+
+    _targetPins(port) {
+        return elrsState.settings.serial_target_pins?.[port] ?? 0
+    }
+
+    // PIN_RX/PIN_TX the primary Serial has: the target's own pins, else the outputs set to Serial
+    _serial1Pins() {
+        const targetPins = this._targetPins(0)
+        if (targetPins !== 0 || !elrsState.config['pwm']) return targetPins
+        let pins = 0
+        for (const pwm of elrsState.config.pwm) {
+            if (pwmModeFromConfig(pwm.config) !== PWM_MODE_SERIAL) continue
+            if (pwm.features & 1) pins |= PIN_TX
+            else if (pwm.features & 2) pins |= PIN_RX
+        }
+        return pins
+    }
+
+    // PIN_RX/PIN_TX a secondary port has: each the target's own pin, else the output set to its mode
+    _secondaryPins(port, rxMode, txMode) {
+        let pins = this._targetPins(port)
+        for (const pwm of elrsState.config['pwm'] ?? []) {
+            const mode = pwmModeFromConfig(pwm.config)
+            if (mode === rxMode) pins |= PIN_RX
+            if (mode === txMode) pins |= PIN_TX
+        }
+        return pins
     }
 
     _canConfigureSerialOnPwm() {

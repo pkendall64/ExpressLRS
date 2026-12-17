@@ -6,9 +6,10 @@ export function _(el) {
     return document.getElementById(el)
 }
 
-export function _renderOptions(options, selected) {
+// offered(index) leaves out the options it returns false for, except the selected one
+export function _renderOptions(options, selected, offered = () => true) {
     return options.map(
-        (label, index) => html`
+        (label, index) => index !== selected && !offered(index) ? '' : html`
             <option .value="${index.toString()}" ?selected="${index === selected}">${label}</option>
         `
     )

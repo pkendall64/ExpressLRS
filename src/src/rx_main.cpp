@@ -36,6 +36,7 @@
 #include "devLED.h"
 #include "devRXLUA.h"
 #include "devServoOutput.h"
+#include "IOPins.h"
 #include "devWIFI.h"
 #include "RXEndpoint.h"
 #include "RXOTAConnector.h"
@@ -1278,46 +1279,6 @@ void DataUlReceiveComplete()
 }
 
 /**
- * @brief Pins for the primary Serial: the target's own serial pins, or else the UART0 pins among the
- * outputs that are set to Serial. Either of those can be on its own, so a protocol that only needs
- * one direction leaves the other pin free as an output.
- */
-static void getSerialPins(int8_t &rxPin, int8_t &txPin)
-{
-    rxPin = GPIO_PIN_RCSIGNAL_RX;
-    txPin = GPIO_PIN_RCSIGNAL_TX;
-    if (rxPin != UNDEF_PIN || txPin != UNDEF_PIN || !OPT_HAS_SERVO_OUTPUT)
-    {
-        return;
-    }
-
-    for (int ch = 0 ; ch < GPIO_PIN_PWM_OUTPUTS_COUNT ; ch++)
-    {
-        if (config.GetPwmChannel(ch)->getMode() != somSerial)
-        {
-            continue;
-        }
-        if (GPIO_PIN_PWM_OUTPUTS[ch] == U0RXD_GPIO_NUM)
-        {
-            rxPin = U0RXD_GPIO_NUM;
-        }
-        else if (GPIO_PIN_PWM_OUTPUTS[ch] == U0TXD_GPIO_NUM)
-        {
-            txPin = U0TXD_GPIO_NUM;
-        }
-    }
-
-#if defined(DEBUG_LOG) || defined(DEBUG_RCVR_LINKSTATS)
-    // Logging needs the TX pin, and the outputs leave both UART0 pins alone in debug builds
-    if (rxPin != UNDEF_PIN || txPin != UNDEF_PIN)
-    {
-        rxPin = U0RXD_GPIO_NUM;
-        txPin = U0TXD_GPIO_NUM;
-    }
-#endif
-}
-
-/**
  * @brief True if the primary Serial has the pins the configured protocol needs
  */
 static bool serialHasRequiredPins(int8_t rxPin, int8_t txPin)
@@ -1326,30 +1287,7 @@ static bool serialHasRequiredPins(int8_t rxPin, int8_t txPin)
     {
         return rxPin != UNDEF_PIN || txPin != UNDEF_PIN;
     }
-
-    switch (config.GetSerialProtocol())
-    {
-        case PROTOCOL_CRSF:
-        case PROTOCOL_INVERTED_CRSF:
-        case PROTOCOL_MAVLINK:
-            // Bidirectional, but either direction alone is still useful
-            return rxPin != UNDEF_PIN || txPin != UNDEF_PIN;
-        case PROTOCOL_GPS:
-        case PROTOCOL_SCORPION_TLM:
-            // RX is required. GPS also uses TX when there is one, to configure the module.
-            return rxPin != UNDEF_PIN;
-        case PROTOCOL_HOTT_TLM:
-#if defined(PLATFORM_ESP32)
-            // Half-duplex on the TX pin
-            return txPin != UNDEF_PIN;
-#else
-            // No pin switching on the ESP8266, TX and RX are joined externally
-            return rxPin != UNDEF_PIN && txPin != UNDEF_PIN;
-#endif
-        default:
-            // Transmit only (SBUS, SUMD, DisplayPort)
-            return txPin != UNDEF_PIN;
-    }
+    return serialProtocolHasPins(config.GetSerialProtocol(), rxPin != UNDEF_PIN, txPin != UNDEF_PIN);
 }
 
 static void updatePwmSerialDefined()
@@ -1382,7 +1320,7 @@ static void setupSerial()
 
     int8_t serialRxPin;
     int8_t serialTxPin;
-    getSerialPins(serialRxPin, serialTxPin);
+    getPrimarySerialPins(serialRxPin, serialTxPin);
 
     const bool noSerialPins = serialRxPin == UNDEF_PIN && serialTxPin == UNDEF_PIN;
     if (OPT_CRSF_RCVR_NO_SERIAL || noSerialPins || !serialHasRequiredPins(serialRxPin, serialTxPin))
@@ -1490,7 +1428,7 @@ static void setupSerial()
     // ARDUINO_CORE_INVERT_FIX PT2 end
 
     // Only one pin may be set, then only that one is claimed (the core only falls back to its default
-    // pins when both are undefined, which getSerialPins() and the check above rule out)
+    // pins when both are undefined, which getPrimarySerialPins() and the check above rule out)
     Serial.begin(serialBaud, serialConfig, serialRxPin, serialTxPin, invert);
 #endif
 
