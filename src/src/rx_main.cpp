@@ -1439,8 +1439,7 @@ static void setupSerial()
     else if (hottTlmSerial)
     {
         // Half-duplex on the UART0 TX pin (ESP32)
-        const int8_t hottPin = (GPIO_PIN_RCSIGNAL_TX == UNDEF_PIN) ? U0TXD_GPIO_NUM : GPIO_PIN_RCSIGNAL_TX;
-        serialIO = new SerialHoTT_TLM(SERIAL_PROTOCOL_TX, SERIAL_PROTOCOL_RX, hottPin, 0);
+        serialIO = new SerialHoTT_TLM(SERIAL_PROTOCOL_TX, SERIAL_PROTOCOL_RX, serialTxPin, 0);
     }
     else if (config.GetSerialProtocol() == PROTOCOL_SCORPION_TLM)
     {

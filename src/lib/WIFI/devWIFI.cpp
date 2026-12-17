@@ -462,6 +462,20 @@ static void GetGpsStatus(AsyncWebServerRequest *request)
 }
 #endif
 
+static void setModuleType(JsonObject settings)
+{
+#if defined(TARGET_TX)
+    settings["module-type"] = "TX";
+#endif
+#if defined(TARGET_RX)
+    settings["module-type"] = "RX";
+    // The hardware page only allows these as the Serial pins: Serial, debug logging and the
+    // firmware update all use UART0 on them
+    settings["uart0_pins"][0] = U0RXD_GPIO_NUM;
+    settings["uart0_pins"][1] = U0TXD_GPIO_NUM;
+#endif
+}
+
 static void GetConfiguration(AsyncWebServerRequest *request)
 {
   const bool exportMode = request->hasArg("export");
@@ -479,16 +493,7 @@ static void GetConfiguration(AsyncWebServerRequest *request)
     settings["git-commit"] = commit;
     settings["radio_failed"] = connectionState == radioFailed;
     settings["hardware_undefined"] = connectionState == hardwareUndefined;
-#if defined(TARGET_TX)
-    settings["module-type"] = "TX";
-#endif
-#if defined(TARGET_RX)
-    settings["module-type"] = "RX";
-    // The hardware page only allows these as the Serial pins: Serial, debug logging and the
-    // firmware update all use UART0 on them
-    settings["uart0_pins"][0] = U0RXD_GPIO_NUM;
-    settings["uart0_pins"][1] = U0TXD_GPIO_NUM;
-#endif
+    setModuleType(settings);
     response->setLength();
     request->send(response);
     return;
@@ -636,15 +641,8 @@ static void GetConfiguration(AsyncWebServerRequest *request)
     settings["target"] = &target_name[4];
     settings["version"] = VERSION;
     settings["git-commit"] = commit;
-#if defined(TARGET_TX)
-    settings["module-type"] = "TX";
-#endif
+    setModuleType(settings);
 #if defined(TARGET_RX)
-    settings["module-type"] = "RX";
-    // The hardware page only allows these as the Serial pins: Serial, debug logging and the
-    // firmware update all use UART0 on them
-    settings["uart0_pins"][0] = U0RXD_GPIO_NUM;
-    settings["uart0_pins"][1] = U0TXD_GPIO_NUM;
     settings["voltage_source_count"] = getDefinedVoltageSourceCount();
 #endif
     if (connectionState != radioFailed)
