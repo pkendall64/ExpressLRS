@@ -12,10 +12,34 @@
 #include "config.h"
 
 /**
- * @brief True if an output on this pin may use this mode. Outputs behind output-only buffers can't take a
- * signal in, so they get the servo modes and the transmit side of a serial port, but no serial RX or I2C.
+ * What an output's pin can be used for besides the servo modes. Sent to the web UI as each output's
+ * "features", so the values must not change.
  */
-bool isPwmModeAllowed(uint8_t mode, int8_t pin);
+enum eOutputFeature : uint16_t
+{
+    OUTPUT_FEATURE_SERIAL_TX = 1 << 0,  // primary Serial TX (the UART0 TX pin)
+    OUTPUT_FEATURE_SERIAL_RX = 1 << 1,  // primary Serial RX (the UART0 RX pin)
+    OUTPUT_FEATURE_I2C_SCL = 1 << 2,
+    OUTPUT_FEATURE_I2C_SDA = 1 << 3,
+    OUTPUT_FEATURE_DSHOT = 1 << 4,      // DShot and DShot 3D
+    OUTPUT_FEATURE_SERIAL2_RX = 1 << 5,
+    OUTPUT_FEATURE_SERIAL2_TX = 1 << 6,
+    OUTPUT_FEATURE_SERIAL3_RX = 1 << 7,
+    OUTPUT_FEATURE_SERIAL3_TX = 1 << 8,
+};
+
+/**
+ * @brief What output ch can be used for (eOutputFeature flags). Each function is offered on the target's
+ * own pin for it if it has one, else on any output the primary Serial doesn't always use. Output-only
+ * pins only get the functions that don't need an input. Modes that can only be on one output at a time
+ * (I2C, Serial2/3 RX and TX) are left to the caller to check.
+ */
+uint16_t getOutputFeatures(uint8_t ch);
+
+/**
+ * @brief True if output ch may use this mode: the servo modes, or a mode its features allow
+ */
+bool isOutputModeAllowed(uint8_t ch, uint8_t mode);
 
 /**
  * @brief Put outputs whose mode their pin can't use back to 50Hz (e.g. the defaults' Serial RX or I2C, or

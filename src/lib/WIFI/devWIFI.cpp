@@ -589,31 +589,7 @@ static void GetConfiguration(AsyncWebServerRequest *request)
       const auto channel = cfg["pwm"][ch].to<JsonObject>();
       channel["config"] = config.GetPwmChannel(ch)->raw;
       channel["pin"] = GPIO_PIN_PWM_OUTPUTS[ch];
-      uint16_t features = 0;
-      auto pin = GPIO_PIN_PWM_OUTPUTS[ch];
-      if (pin == U0TXD_GPIO_NUM) features |= 1;  // SerialTX supported
-      else if (pin == U0RXD_GPIO_NUM) features |= 2;  // SerialRX supported
-      else if (pin == GPIO_PIN_SCL) features |= 4;  // I2C SCL supported (only on this pin)
-      else if (pin == GPIO_PIN_SDA) features |= 8;  // I2C SDA supported (only on this pin)
-      else if (GPIO_PIN_SCL == UNDEF_PIN || GPIO_PIN_SDA == UNDEF_PIN) features |= 12; // Both I2C SCL/SDA supported (on any pin)
-      #if defined(PLATFORM_ESP32)
-      if (pin != 0) features |= 16; // DShot supported on all pins but GPIO0
-      if (pin == GPIO_PIN_SERIAL1_RX) features |= 32;  // SERIAL1 RX supported (only on this pin)
-      else if (pin == GPIO_PIN_SERIAL1_TX) features |= 64;  // SERIAL1 TX supported (only on this pin)
-      else if ((GPIO_PIN_SERIAL1_RX == UNDEF_PIN || GPIO_PIN_SERIAL1_TX == UNDEF_PIN) &&
-               !isPrimarySerialPin(pin)) features |= 96; // Both Serial1 RX/TX supported (on any pin the primary Serial doesn't always use)
-      #endif
-      #if defined(HAS_SERIAL3)
-      if (pin == GPIO_PIN_SERIAL2_RX) features |= 128;  // SERIAL2 (Serial3) RX supported (only on this pin)
-      else if (pin == GPIO_PIN_SERIAL2_TX) features |= 256;  // SERIAL2 (Serial3) TX supported (only on this pin)
-      else if ((GPIO_PIN_SERIAL2_RX == UNDEF_PIN || GPIO_PIN_SERIAL2_TX == UNDEF_PIN) &&
-               !isPrimarySerialPin(pin)) features |= 384; // Both Serial2 (Serial3) RX/TX supported (on any pin the primary Serial doesn't always use)
-      #endif
-      if (OPT_PWM_OUT_ONLY)
-      {
-        features &= 1 | 16 | 64 | 256; // Output-only pins: transmit-only functions (Serial TX, DShot, Serial2/3 TX)
-      }
-      channel["features"] = features;
+      channel["features"] = getOutputFeatures(ch);
     }
     // The target's own pins of each serial port (Serial, Serial2, Serial3): 1 = RX, 2 = TX
     // The web UI adds the outputs set to serial modes, to show the ports and offer only the protocols their pins can run
@@ -835,8 +811,8 @@ static void UpdateConfiguration(AsyncWebServerRequest *request, JsonVariant &jso
   {
     rx_config_pwm_t pwmChannel;
     pwmChannel.raw = pwm[channel];
-    // Serial RX and I2C modes (and the unsupported somPwm) on output-only pins
-    if (channel < GPIO_PIN_PWM_OUTPUTS_COUNT && !isPwmModeAllowed(pwmChannel.getMode(), GPIO_PIN_PWM_OUTPUTS[channel]))
+    // Modes the output's pin can't use (and the unsupported somPwm)
+    if (channel < GPIO_PIN_PWM_OUTPUTS_COUNT && !isOutputModeAllowed(channel, pwmChannel.getMode()))
     {
       pwmChannel.setMode(som50Hz);
     }

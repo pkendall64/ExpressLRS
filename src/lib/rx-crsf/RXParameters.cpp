@@ -30,12 +30,11 @@ char strPowerLevels[] = "10;25;50;100;250;500;1000;2000;MatchTX ";
 char strPowerLevels[] = "10;25;50;100;250;500;1000;2000;MatchTX ";
 #endif
 static char modelString[] = "000";
+// The servo modes, offered on every output
+#define PWM_MODES_SERVO "50Hz;60Hz;100Hz;160Hz;333Hz;400Hz;10kHzDuty;On/Off"
+#define PWM_MODES_SERVO_LEN (sizeof(PWM_MODES_SERVO) - 1)
 // Sized for every option: luaparamMappingChannelOut() rebuilds it with the options of the selected output
-static char pwmModes[] = "50Hz;60Hz;100Hz;160Hz;333Hz;400Hz;10kHzDuty;On/Off;DShot;DShot 3D;Serial RX;Serial TX;I2C SCL;I2C SDA;Serial2 RX;Serial2 TX"
-#if defined(HAS_SERIAL3)
-    ";Serial3 RX;Serial3 TX"
-#endif
-    ;
+static char pwmModes[] = PWM_MODES_SERVO ";DShot;DShot 3D;Serial RX;I2C SCL;I2C SDA;;Serial2 RX;Serial2 TX;Serial3 RX;Serial3 TX";
 
 // eSerialProtocol
 #define SERIAL_PROTOCOL_OPTIONS "CRSF;Inverted CRSF;SBUS;Inverted SBUS;SUMD;DJI RS Pro;HoTT Telemetry;MAVLink;DisplayPort;GPS;Scorpion"
@@ -307,11 +306,6 @@ static void updateSerialProtocolOptions()
 #endif
 }
 
-static uint8_t sanitizePwmMode(uint8_t ch, uint8_t mode)
-{
-    return isPwmModeAllowed(mode, GPIO_PIN_PWM_OUTPUTS[ch]) ? mode : som50Hz;
-}
-
 void RXEndpoint::loadMappingChannelFields()
 {
     const uint8_t ch = luaMappingChannelOut.properties.u.value - 1;
@@ -325,187 +319,44 @@ void RXEndpoint::loadMappingChannelFields()
     LUA_FIELD_VISIBLE(luaMappingFailsafePos, pwmCh->val.failsafeMode == PWMFAILSAFE_SET_POSITION)
 }
 
-#if defined(PLATFORM_ESP32)
-/**
- * @brief Append the RX and TX options of a secondary serial port (Serial2, Serial3) for output ch to pwmModes,
- * an empty option each where it is not offered. A target that defines the port's pins only offers them
- * on those pins, otherwise any output can be RX or TX, but only one output each. Output-only pins only get TX.
- */
-static void appendSecondarySerialOptions(uint8_t ch, const char *name, int8_t targetRxPin, int8_t targetTxPin,
-                                         eServoOutputMode rxMode, eServoOutputMode txMode)
-{
-    bool offerRx = false;
-    bool offerTx = false;
-    if (targetRxPin != UNDEF_PIN || targetTxPin != UNDEF_PIN)
-    {
-        offerRx = GPIO_PIN_PWM_OUTPUTS[ch] == targetRxPin;
-        offerTx = GPIO_PIN_PWM_OUTPUTS[ch] == targetTxPin;
-    }
-    else if (!isPrimarySerialPin(GPIO_PIN_PWM_OUTPUTS[ch]))
-    {
-        // otherwise allow any pin the primary Serial doesn't always use to be either RX or TX but only once
-        offerRx = true;
-        offerTx = true;
-        for (uint8_t other = 0; other < GPIO_PIN_PWM_OUTPUTS_COUNT; other++)
-        {
-            if (other == ch)
-                continue;
-            const eServoOutputMode mode = config.GetPwmChannel(other)->getMode();
-            if (mode == rxMode)
-                offerRx = false;
-            if (mode == txMode)
-                offerTx = false;
-        }
-    }
-
-    if (OPT_PWM_OUT_ONLY)
-    {
-        offerRx = false;
-    }
-
-    strcat(pwmModes, ";");
-    if (offerRx)
-    {
-        strcat(pwmModes, name);
-        strcat(pwmModes, " RX");
-    }
-    strcat(pwmModes, ";");
-    if (offerTx)
-    {
-        strcat(pwmModes, name);
-        strcat(pwmModes, " TX");
-    }
-}
-#endif
-
 void RXEndpoint::luaparamMappingChannelOut(propertiesCommon *item, uint8_t arg)
 {
     // arg is 1-based and indexes GPIO_PIN_PWM_OUTPUTS, which may have fewer than PWM_MAX_CHANNELS entries
     arg = constrain(arg, 1, GPIO_PIN_PWM_OUTPUTS_COUNT);
-
-    bool sclAssigned = false;
-    bool sdaAssigned = false;
-
-    const char *no1Option    = ";";
-    const char *no2Options   = ";;";
-    const char *serial_RX    = ";Serial RX";
-    const char *serial_TX    = ";Serial TX";
-    const char *i2c_SCL      = ";I2C SCL;";
-    const char *i2c_SDA      = ";;I2C SDA";
-    const char *i2c_BOTH     = ";I2C SCL;I2C SDA";
-#if defined(PLATFORM_ESP32)
-    const char *dshot        = ";DShot;DShot 3D";
-#endif
-
-    const char *pModeString;
-
-
-    // find out if use once only modes have already been assigned
-    for (uint8_t ch = 0; ch < GPIO_PIN_PWM_OUTPUTS_COUNT; ch++)
-    {
-      if (ch == (arg -1))
-        continue;
-
-      eServoOutputMode mode = config.GetPwmChannel(ch)->getMode();
-
-      if (mode == somSCL)
-        sclAssigned = true;
-
-      if (mode == somSDA)
-        sdaAssigned = true;
-    }
-
+    const uint8_t ch = arg - 1;
     setUint8Value(&luaMappingChannelOut, arg);
 
-    // When the selected output channel changes, update the available PWM modes for that pin
-    // Truncate the select options before the ; following On/Off
-    pwmModes[50] = '\0';
-
-#if defined(PLATFORM_ESP32)
-    // DShot output (2 options)
-    // ;DShot;DShot3D
-    if (GPIO_PIN_PWM_OUTPUTS[arg-1] != 0)   // DShot doesn't work with GPIO0, exclude it
+    // When the selected output changes, rebuild the modes it can use, one option per eServoOutputMode
+    // from somDShot on, left empty where not offered
+    static const char *const modeLabels[] = {
+        "DShot", "DShot 3D", nullptr /* Serial RX or TX */, "I2C SCL", "I2C SDA", "" /* somPwm */,
+        "Serial2 RX", "Serial2 TX", "Serial3 RX", "Serial3 TX"
+    };
+    const uint16_t features = getOutputFeatures(ch);
+    pwmModes[PWM_MODES_SERVO_LEN] = '\0';
+    for (uint8_t mode = somDShot; mode <= somSerial2TX; mode++)
     {
-        pModeString = dshot;
-    }
-    else
-#endif
-    {
-        pModeString = no2Options;
-    }
-    strcat(pwmModes, pModeString);
-
-    // SerialIO outputs (1 option)
-    // ;[Serial RX] | [Serial TX]
-    if (!OPT_PWM_OUT_ONLY && GPIO_PIN_PWM_OUTPUTS[arg-1] == U0RXD_GPIO_NUM)
-    {
-        pModeString = serial_RX;
-    }
-    else if (GPIO_PIN_PWM_OUTPUTS[arg-1] == U0TXD_GPIO_NUM)
-    {
-        pModeString = serial_TX;
-    }
-    else
-    {
-        pModeString = no1Option;
-    }
-    strcat(pwmModes, pModeString);
-
-    // I2C pins (2 options)
-    // ;[I2C SCL] ;[I2C SDA]
-    if (!OPT_PWM_OUT_ONLY && (GPIO_PIN_SCL != UNDEF_PIN || GPIO_PIN_SDA != UNDEF_PIN))
-    {
-        // If the target defines SCL/SDA then those pins MUST be used
-        if (GPIO_PIN_PWM_OUTPUTS[arg-1] == GPIO_PIN_SCL)
+        strcat(pwmModes, ";");
+        if (!isOutputModeAllowed(ch, mode))
+            continue;
+        // I2C and Serial2/3 RX and TX can only be on one output (Serial is on the UART0 pins anyway)
+        bool usedElsewhere = false;
+        if (mode > somSerial)
         {
-            pModeString = i2c_SCL;
+            for (uint8_t other = 0; other < GPIO_PIN_PWM_OUTPUTS_COUNT; other++)
+            {
+                usedElsewhere |= other != ch && config.GetPwmChannel(other)->getMode() == mode;
+            }
         }
-        else if (GPIO_PIN_PWM_OUTPUTS[arg-1] == GPIO_PIN_SDA)
-        {
-            pModeString = i2c_SDA;
-        }
+        if (usedElsewhere)
+            continue;
+        if (mode == somSerial)
+            strcat(pwmModes, features & OUTPUT_FEATURE_SERIAL_TX ? "Serial TX" : "Serial RX");
         else
-        {
-            pModeString = no2Options;
-        }
+            strcat(pwmModes, modeLabels[mode - somDShot]);
     }
-    else if (!OPT_PWM_OUT_ONLY)
-    {
-        // otherwise allow any pin to be either SCL or SDA but only once
-        if (sclAssigned && !sdaAssigned)
-        {
-            pModeString = i2c_SDA;
-        }
-        else if (sdaAssigned && !sclAssigned)
-        {
-            pModeString = i2c_SCL;
-        }
-        else if (!sclAssigned && !sdaAssigned)
-        {
-            pModeString = i2c_BOTH;
-        }
-        else
-        {
-            pModeString = no2Options;
-        }
-    }
-    else
-    {
-        pModeString = no2Options;
-    }
-    strcat(pwmModes, pModeString);
 
-    // nothing to do for unsupported somPwm mode
-    strcat(pwmModes, no1Option);
-
-#if defined(PLATFORM_ESP32)
-    appendSecondarySerialOptions(arg - 1, "Serial2", GPIO_PIN_SERIAL1_RX, GPIO_PIN_SERIAL1_TX, somSerial1RX, somSerial1TX);
-#if defined(HAS_SERIAL3)
-    appendSecondarySerialOptions(arg - 1, "Serial3", GPIO_PIN_SERIAL2_RX, GPIO_PIN_SERIAL2_TX, somSerial2RX, somSerial2TX);
-#endif
-#endif
-
-    // trim off trailing semicolons (assumes pwmModes has at least 1 non-semicolon)
+    // trim off trailing semicolons (the servo modes are always there)
     for (auto lastPos = strlen(pwmModes)-1; pwmModes[lastPos] == ';'; lastPos--)
     {
         pwmModes[lastPos] = '\0';
@@ -531,7 +382,7 @@ static void luaparamMappingOutputMode(propertiesCommon *item, uint8_t arg)
   const uint8_t ch = luaMappingChannelOut.properties.u.value - 1;
   rx_config_pwm_t newPwmCh;
   newPwmCh.raw = config.GetPwmChannel(ch)->raw;
-  newPwmCh.setMode(sanitizePwmMode(ch, arg));
+  newPwmCh.setMode(isOutputModeAllowed(ch, arg) ? arg : som50Hz);
   config.SetPwmChannelRaw(ch, newPwmCh.raw);
 }
 
