@@ -96,34 +96,25 @@ void resetDisallowedOutputModes()
 }
 
 /**
- * @brief Pins for the primary Serial: the target's own serial pins, or else the UART0 pins among the
- * outputs that are set to Serial. Either of those can be on its own, so a protocol that only needs
- * one direction leaves the other pin free as an output.
+ * @brief Pin for one direction of the primary Serial, always the UART0 pin: Serial's while an output on it
+ * is set to Serial, else (it isn't an output) if it is the target's own Serial pin
  */
+static int8_t getPrimarySerialPin(int8_t targetPin, int8_t uart0Pin)
+{
+    for (uint8_t ch = 0; ch < GPIO_PIN_PWM_OUTPUTS_COUNT; ch++)
+    {
+        if (GPIO_PIN_PWM_OUTPUTS[ch] == uart0Pin)
+        {
+            return config.GetPwmChannel(ch)->getMode() == somSerial ? uart0Pin : UNDEF_PIN;
+        }
+    }
+    return targetPin;
+}
+
 void getPrimarySerialPins(int8_t &rxPin, int8_t &txPin)
 {
-    rxPin = GPIO_PIN_RCSIGNAL_RX;
-    txPin = GPIO_PIN_RCSIGNAL_TX;
-    if (rxPin != UNDEF_PIN || txPin != UNDEF_PIN || !OPT_HAS_SERVO_OUTPUT)
-    {
-        return;
-    }
-
-    for (int ch = 0 ; ch < GPIO_PIN_PWM_OUTPUTS_COUNT ; ch++)
-    {
-        if (config.GetPwmChannel(ch)->getMode() != somSerial)
-        {
-            continue;
-        }
-        if (GPIO_PIN_PWM_OUTPUTS[ch] == U0RXD_GPIO_NUM)
-        {
-            rxPin = U0RXD_GPIO_NUM;
-        }
-        else if (GPIO_PIN_PWM_OUTPUTS[ch] == U0TXD_GPIO_NUM)
-        {
-            txPin = U0TXD_GPIO_NUM;
-        }
-    }
+    rxPin = getPrimarySerialPin(GPIO_PIN_RCSIGNAL_RX, U0RXD_GPIO_NUM);
+    txPin = getPrimarySerialPin(GPIO_PIN_RCSIGNAL_TX, U0TXD_GPIO_NUM);
 
 #if defined(DEBUG_LOG) || defined(DEBUG_RCVR_LINKSTATS)
     // Logging needs the TX pin, and the outputs leave both UART0 pins alone in debug builds
@@ -148,7 +139,7 @@ bool isPrimarySerialPin(int8_t pin)
         return true;
     }
 #endif
-    // UART0 always starts on the target's own Serial pins (see getPrimarySerialPins())
+    // The target's own Serial pins are kept for Serial (an output there can still be a servo instead)
     return pin == GPIO_PIN_RCSIGNAL_RX || pin == GPIO_PIN_RCSIGNAL_TX;
 }
 

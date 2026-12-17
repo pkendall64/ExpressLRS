@@ -595,9 +595,9 @@ static void GetConfiguration(AsyncWebServerRequest *request)
       channel["pin"] = GPIO_PIN_PWM_OUTPUTS[ch];
       channel["features"] = getOutputFeatures(ch);
     }
-    // The target's own pins of each serial port (Serial, Serial2, Serial3): 1 = RX, 2 = TX. The primary
-    // Serial always has its pins. Serial2/3 only count pins that aren't outputs: a target pin that is an
-    // output is only the port's while the output is set to its mode, which the web UI reads from the outputs.
+    // The target's own pins of each serial port (Serial, Serial2, Serial3) that aren't outputs: 1 = RX, 2 = TX.
+    // A target pin that is an output is only the port's while the output is set to its mode, which the web UI
+    // reads from the outputs.
     {
         auto dedicated = [](int8_t pin) {
             if (pin == UNDEF_PIN)
@@ -608,14 +608,13 @@ static void GetConfiguration(AsyncWebServerRequest *request)
             return true;
         };
         JsonArray targetPins = settings["serial_target_pins"].to<JsonArray>();
-        targetPins.add((GPIO_PIN_RCSIGNAL_RX != UNDEF_PIN ? 1 : 0) | (GPIO_PIN_RCSIGNAL_TX != UNDEF_PIN ? 2 : 0));
+        targetPins.add((dedicated(GPIO_PIN_RCSIGNAL_RX) ? 1 : 0) | (dedicated(GPIO_PIN_RCSIGNAL_TX) ? 2 : 0));
     #if defined(PLATFORM_ESP32)
         targetPins.add((dedicated(GPIO_PIN_SERIAL1_RX) ? 1 : 0) | (dedicated(GPIO_PIN_SERIAL1_TX) ? 2 : 0));
     #endif
     #if defined(HAS_SERIAL3)
         targetPins.add((dedicated(GPIO_PIN_SERIAL2_RX) ? 1 : 0) | (dedicated(GPIO_PIN_SERIAL2_TX) ? 2 : 0));
     #endif
-        (void)dedicated;
     }
     settings["has_gps"] = config.GetSerialProtocol() == PROTOCOL_GPS
     #if defined(PLATFORM_ESP32)

@@ -152,12 +152,10 @@ class SerialPanel extends LitElement {
         return elrsState.settings.serial_target_pins?.[port] ?? 0
     }
 
-    // PIN_RX/PIN_TX the primary Serial has: the target's own pins, else the outputs set to Serial
+    // PIN_RX/PIN_TX the primary Serial has: the target's pins that aren't outputs, and the outputs set to Serial
     _serial1Pins() {
-        const targetPins = this._targetPins(0)
-        if (targetPins !== 0 || !elrsState.config['pwm']) return targetPins
-        let pins = 0
-        for (const pwm of elrsState.config.pwm) {
+        let pins = this._targetPins(0)
+        for (const pwm of elrsState.config['pwm'] ?? []) {
             if (pwmModeFromConfig(pwm.config) !== PWM_MODE_SERIAL) continue
             if (pwm.features & 1) pins |= PIN_TX
             else if (pwm.features & 2) pins |= PIN_RX
@@ -182,23 +180,8 @@ class SerialPanel extends LitElement {
     }
 
     _hasSerial1() {
-        // If theres no PWM pins then serial must be enabled
-        if (!elrsState.config['pwm']) return true
-        // The target's own Serial pins are always used, whatever the outputs are set to
-        if (this._targetPins(0) !== 0) return true
-        // If a PWM pin is defined as serial, then it should be enabled
-        for(const pwm of elrsState.config.pwm) {
-            const mode = pwmModeFromConfig(pwm.config)
-            if (mode === PWM_MODE_SERIAL && (pwm.features & 3) !== 0)
-                return true
-        }
-        // If any of the PWM pins are defined to support serial (but it's not selected) then disabled serial
-        for(const pwm of elrsState.config.pwm) {
-            if ((pwm.features & 3) !== 0)
-                return false
-        }
-        // No PWM pins are serial capable
-        return false
+        // Without PWM outputs the target's serial pins are always there
+        return !elrsState.config['pwm'] || this._serial1Pins() !== 0
     }
 
     _hasSecondarySerial(configKey, port, rxMode, txMode) {

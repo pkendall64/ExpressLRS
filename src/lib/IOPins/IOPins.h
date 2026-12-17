@@ -49,14 +49,16 @@ bool isOutputModeAllowed(uint8_t ch, uint8_t mode);
 void resetDisallowedOutputModes();
 
 /**
- * @brief Pins for the primary Serial: the target's own serial pins, or else the UART0 pins among the
- * outputs that are set to Serial. Either can be UNDEF_PIN.
+ * @brief Pins for the primary Serial, always the UART0 pins: each is the target's own Serial pin, unless
+ * that is an output set to another mode, else the UART0 pin if it is an output set to Serial. Either can be
+ * UNDEF_PIN, so a protocol that only needs one direction leaves the other pin free as an output. Debug
+ * builds use both whenever either is used.
  */
 void getPrimarySerialPins(int8_t &rxPin, int8_t &txPin);
 
 /**
- * @brief True if the primary Serial uses this output pin whatever the outputs are set to, so no
- * other serial port can use it: the target's own Serial pins, and in debug builds both UART0 pins
+ * @brief True if this pin is kept for the primary Serial, so no other serial port or I2C can use it: the
+ * target's own Serial pins (an output there can still be a servo instead), and in debug builds both UART0 pins
  */
 bool isPrimarySerialPin(int8_t pin);
 
