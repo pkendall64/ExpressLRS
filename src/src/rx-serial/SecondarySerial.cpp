@@ -78,8 +78,8 @@ SerialIO *SecondarySerial::startProtocol(eSerial1Protocol protocol, int8_t rxPin
 
 void SecondarySerial::setup()
 {
-    const int8_t rxPin = getSecondarySerialPin(hardware_pin(hardwareRxPin), rxMode);
-    const int8_t txPin = getSecondarySerialPin(hardware_pin(hardwareTxPin), txMode);
+    const int8_t rxPin = getFunctionPin(hardware_pin(hardwareRxPin), rxMode);
+    const int8_t txPin = getFunctionPin(hardware_pin(hardwareTxPin), txMode);
     const eSerial1Protocol protocol = getProtocol();
     if (!hasRequiredPins(protocol, rxPin, txPin))
     {

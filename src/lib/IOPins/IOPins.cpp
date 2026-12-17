@@ -152,24 +152,23 @@ bool isPrimarySerialPin(int8_t pin)
     return pin == GPIO_PIN_RCSIGNAL_RX || pin == GPIO_PIN_RCSIGNAL_TX;
 }
 
-#if defined(PLATFORM_ESP32)
-int8_t getSecondarySerialPin(int8_t targetPin, eServoOutputMode mode)
+int8_t getFunctionPin(int8_t targetPin, eServoOutputMode mode)
 {
-    if (targetPin != UNDEF_PIN)
-    {
-        return targetPin;
-    }
-    int8_t pin = UNDEF_PIN;
+    int8_t pin = targetPin;
     for (uint8_t ch = 0; ch < GPIO_PIN_PWM_OUTPUTS_COUNT; ch++)
     {
-        if (config.GetPwmChannel(ch)->getMode() == mode)
+        const bool isMode = config.GetPwmChannel(ch)->getMode() == mode;
+        if (targetPin != UNDEF_PIN && GPIO_PIN_PWM_OUTPUTS[ch] == targetPin && !isMode)
+        {
+            return UNDEF_PIN;
+        }
+        if (targetPin == UNDEF_PIN && isMode)
         {
             pin = GPIO_PIN_PWM_OUTPUTS[ch];
         }
     }
     return pin;
 }
-#endif
 
 bool serialProtocolHasPins(eSerialProtocol protocol, bool hasRx, bool hasTx)
 {

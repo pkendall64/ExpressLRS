@@ -165,7 +165,7 @@ class SerialPanel extends LitElement {
         return pins
     }
 
-    // PIN_RX/PIN_TX a secondary port has: each the target's own pin, else the output set to its mode
+    // PIN_RX/PIN_TX a secondary port has: the target's pins that aren't outputs, and the outputs set to its modes
     _secondaryPins(port, rxMode, txMode) {
         let pins = this._targetPins(port)
         for (const pwm of elrsState.config['pwm'] ?? []) {

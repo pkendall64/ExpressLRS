@@ -60,13 +60,12 @@ void getPrimarySerialPins(int8_t &rxPin, int8_t &txPin);
  */
 bool isPrimarySerialPin(int8_t pin);
 
-#if defined(PLATFORM_ESP32)
 /**
- * @brief Pin of a secondary serial port (Serial2, Serial3): the target's own pin if it has one, else the
- * output set to this mode, else UNDEF_PIN
+ * @brief Pin of a function the target may give its own pin (an I2C line, Serial2/3 RX or TX): the
+ * target's pin if it has one, else the output set to this mode, else UNDEF_PIN. A target pin that is an
+ * output set to some other mode is in use as that, so the function doesn't get it.
  */
-int8_t getSecondarySerialPin(int8_t targetPin, eServoOutputMode mode);
-#endif
+int8_t getFunctionPin(int8_t targetPin, eServoOutputMode mode);
 
 /**
  * @brief True if a serial port with these pins can run the protocol. CRSF and MAVLink work in either

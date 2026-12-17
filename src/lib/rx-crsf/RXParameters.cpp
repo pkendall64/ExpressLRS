@@ -296,12 +296,12 @@ static void updateSerialProtocolOptions()
         [](uint8_t protocol, bool hasRx, bool hasTx) { return serialProtocolHasPins((eSerialProtocol)protocol, hasRx, hasTx); });
 #if defined(PLATFORM_ESP32)
     filterSerialProtocols(serial1ProtocolOptions, SERIAL1_PROTOCOL_OPTIONS, config.GetSerial1Protocol(),
-        getSecondarySerialPin(GPIO_PIN_SERIAL1_RX, somSerial1RX), getSecondarySerialPin(GPIO_PIN_SERIAL1_TX, somSerial1TX),
+        getFunctionPin(GPIO_PIN_SERIAL1_RX, somSerial1RX), getFunctionPin(GPIO_PIN_SERIAL1_TX, somSerial1TX),
         [](uint8_t protocol, bool hasRx, bool hasTx) { return serial1ProtocolHasPins((eSerial1Protocol)protocol, hasRx, hasTx); });
 #endif
 #if defined(HAS_SERIAL3)
     filterSerialProtocols(serial2ProtocolOptions, SERIAL1_PROTOCOL_OPTIONS, config.GetSerial2Protocol(),
-        getSecondarySerialPin(GPIO_PIN_SERIAL2_RX, somSerial2RX), getSecondarySerialPin(GPIO_PIN_SERIAL2_TX, somSerial2TX),
+        getFunctionPin(GPIO_PIN_SERIAL2_RX, somSerial2RX), getFunctionPin(GPIO_PIN_SERIAL2_TX, somSerial2TX),
         [](uint8_t protocol, bool hasRx, bool hasTx) { return serial1ProtocolHasPins((eSerial1Protocol)protocol, hasRx, hasTx); });
 #endif
 }
