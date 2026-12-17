@@ -484,6 +484,10 @@ static void GetConfiguration(AsyncWebServerRequest *request)
 #endif
 #if defined(TARGET_RX)
     settings["module-type"] = "RX";
+    // The hardware page only allows these as the Serial pins: Serial, debug logging and the
+    // firmware update all use UART0 on them
+    settings["uart0_pins"][0] = U0RXD_GPIO_NUM;
+    settings["uart0_pins"][1] = U0TXD_GPIO_NUM;
 #endif
     response->setLength();
     request->send(response);
@@ -638,6 +642,10 @@ static void GetConfiguration(AsyncWebServerRequest *request)
 #endif
 #if defined(TARGET_RX)
     settings["module-type"] = "RX";
+    // The hardware page only allows these as the Serial pins: Serial, debug logging and the
+    // firmware update all use UART0 on them
+    settings["uart0_pins"][0] = U0RXD_GPIO_NUM;
+    settings["uart0_pins"][1] = U0TXD_GPIO_NUM;
     settings["voltage_source_count"] = getDefinedVoltageSourceCount();
 #endif
     if (connectionState != radioFailed)

@@ -4,7 +4,7 @@ import {loadJSON, postWithFeedback, saveJSONWithReboot} from '../utils/feedback.
 import '../components/filedrag.js'
 import HARDWARE_SCHEMA from '../utils/hardware-schema.js'
 import {_arrayInput, _floatInput, _intInput, _uintInput} from "../utils/libs.js"
-import {hardwareUndefined} from "../utils/state.js";
+import {elrsState, hardwareUndefined} from "../utils/state.js";
 
 @customElement('hardware-layout')
 export class HardwareLayout extends LitElement {
@@ -41,6 +41,7 @@ export class HardwareLayout extends LitElement {
                           @change=${this._onFormEdited}>
                         ${this._renderTable()}
                         <br>
+                        ${this._renderErrors()}
                         <input type="button" name="_ignore" value="Save Target Configuration"
                                class="mui-btn mui-btn--primary" @click=${this._submitConfig}
                                ?disabled=${this._isSaveDisabled()} />
@@ -48,6 +49,38 @@ export class HardwareLayout extends LitElement {
                 </div>
             </div>
         `
+    }
+
+    _renderErrors() {
+        const errors = this._validate()
+        if (errors.length === 0) return nothing
+        return html`
+            <div class="mui-panel warning-bg">
+                ${errors.map(e => html`<div>${e}</div>`)}
+            </div>
+        `
+    }
+
+    // Problems that stop the configuration being saved
+    _validate() {
+        const errors = []
+        const hardware = JSON.parse(this.currentHardwareJson)
+        // A receiver's Serial must be on the UART0 pins: debug logging and the button's firmware update use them too
+        const uart0 = elrsState.settings?.uart0_pins
+        if (uart0) {
+            [['serial_rx', 'RX', uart0[0]], ['serial_tx', 'TX', uart0[1]]].forEach(([id, label, pin]) => {
+                const value = hardware[id]
+                if (value !== undefined && value >= 0 && value !== pin) {
+                    errors.push(`CRSF Serial ${label} pin must be ${pin} (UART0 ${label}) or left empty`)
+                }
+            })
+            // Serial has both pins or neither
+            const defined = ['serial_rx', 'serial_tx'].filter(id => hardware[id] !== undefined && hardware[id] >= 0)
+            if (defined.length === 1) {
+                errors.push('CRSF Serial RX and TX pins must both be set, or both left empty')
+            }
+        }
+        return errors
     }
 
     _renderTable() {
@@ -199,11 +232,11 @@ export class HardwareLayout extends LitElement {
     }
 
     _isSaveDisabled() {
-        return this.currentHardwareJson === (this.loadedHardwareJson ?? '{}')
+        return !this.checkChanged() || this._validate().length !== 0
     }
 
     checkChanged() {
-        return !this._isSaveDisabled()
+        return this.currentHardwareJson !== (this.loadedHardwareJson ?? '{}')
     }
 }
 

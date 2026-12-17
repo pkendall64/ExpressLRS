@@ -55,6 +55,8 @@ export function devMockPlugin() {
             "radio-type": FEATURES.HAS_SX128X ? "SX128X" : (FEATURES.HAS_LR1121 ? "LR1121" : (FEATURES.HAS_LR2021 ? "LR2021" : "SX127X")),
             // The target's own pins of Serial, Serial2, Serial3 (1 = RX, 2 = TX): none, so the outputs decide
             serial_target_pins: [0, 0, 0],
+            // UART0 RX and TX pins, the only pins the hardware page allows for an RX's Serial
+            uart0_pins: [3, 1],
         },
         options: {
             customised: true,
